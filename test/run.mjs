@@ -43,6 +43,10 @@ shot('home');
 const edge = await js('(()=>{const n=document.querySelector("nav").getBoundingClientRect();return [Math.round(n.bottom),innerHeight]})()'); ok('page ends above the navigation bar', edge && edge[0] === edge[1], edge);
 const mark = await js('marker');
 
+// updates and shared ticks come when he comes back to the page
+await js("window.seenV=[];document.addEventListener('visibilitychange',()=>seenV.push(document.hidden?'left':'back'))"); adb('shell input keyevent 3'); await sleep(3); start(); await sleep(3); { const v = await js('seenV.join()'); ok('the page knows when he leaves and comes back', v === 'left,back', v); }
+await js('location.reload()'); await sleep(4); ok('loaded again, the app still answers the page', await js('App.version()') >= 1 && await js('typeof seenV') === 'undefined'); await js('window.marker=' + JSON.stringify(mark));
+
 // the other app, which takes no links
 ok('takes no links: known', await js("App.takes('https://study.example/watch/?a=1')") === false);
 ok('opens the app itself', await js("App.openOther('https://study.example/watch/?a=1','Look for: Part 1, lecture 2',false)") === 'app');
