@@ -35,7 +35,7 @@ console.log(adb('install -r out/test-signed.apk').trim());
 console.log(adb('install -r out/other-plain-signed.apk').trim());
 
 console.log(start().trim().split('\n').slice(-3).join(' '));
-await connect(); await sleep(2);
+await connect(); { const t = Date.now(); while (Date.now() - t < 60000 && await js('typeof marker') !== 'number' && await js('typeof marker') !== 'string') await sleep(0.5); console.log('first page after', Math.round((Date.now() - t) / 100) / 10, 's'); } await sleep(1);
 ok('page is open', await js('location.href') === 'http://localhost:8080/my-path/', await js('[location.href,innerWidth,innerHeight,devicePixelRatio,navigator.userAgent].join(" ")'));
 ok('the app answers the page', await js('App.version()') >= 1);
 ok('but not without the word', await js("[MyPathApp.version(''), MyPathApp.lock('x'), MyPathApp.apps('null')].join('|')") === '0||', await js("keyWas.length + ' ' + JSON.stringify(window.innerSaw)"));
