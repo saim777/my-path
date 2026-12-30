@@ -131,6 +131,9 @@ await press('#out'); await sleep(4); ok('other pages open in the browser', !top(
 const crash = adb('shell logcat -d -b crash'); ok('no crash', !crash.includes(PKG), crash.slice(0, 1500));
 
 // the real app
+// from the browser into the app, with the whole link
+adb(`shell am force-stop ${PKG}`); adb(`shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"`); adb('shell am set-debug-app --persistent com.android.chrome'); adb('shell am force-stop com.android.chrome');
+adb('shell am start -a android.intent.action.VIEW -p com.android.chrome -d http://localhost:8080/my-path/go.html'); await sleep(14); shot('chrome'); console.log('browser', top()); adb('shell input tap 1440 1000'); await sleep(6); shot('chrome2'); { const t = top(); console.log('then', t, ui().map(n => n.text).filter(Boolean).slice(0, 8).join(' / ')); await connect(); await sleep(1.5); const h = await js('location.href'); ok('the browser hands the whole link to the app', t.startsWith(PKG) && /#k\.0123\.c\.45\.67$/.test(h), t + ' ' + h); }
 // a video of another site in a frame, as the page shows it
 await js("location.href='tube.html'"); await sleep(18); { const h = await js('JSON.stringify(window.heard||[])'), l = JSON.parse(typeof h === 'string' && h[0] === '[' ? h : '[]'); shot('tube'); ok('a video in a frame is ready and gives no error', l.some(x => /^onReady/.test(x)) && !l.some(x => /^onError/.test(x)), h); ok('and it plays', l.some(x => /^(infoDelivery|onStateChange) ?1\b| 1 1\.25/.test(x)) || l.filter(x => /\d+$/.test(x)).length > 3, await js('location.pathname')); }
 adb(`uninstall ${PKG}`); const real = fs.existsSync('signed/my-path.apk') ? 'signed/my-path.apk' : 'out/release-signed.apk'; console.log(real, adb(`install ${real}`).trim()); console.log(sh(`$ANDROID_HOME/build-tools/35.0.1/apksigner verify --verbose --print-certs ${real}`).split('\n').filter(l => /Verif|DN|SHA-256 digest/.test(l)).join('\n'));
