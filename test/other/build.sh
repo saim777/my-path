@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 BT=$ANDROID_HOME/build-tools/35.0.1; LIB=$ANDROID_HOME/platforms/android-35/android.jar; W=../../out/other-$1; rm -rf $W; mkdir -p $W/cls $W/dex; cp AndroidManifest.xml $W/
 if [ "$1" = links ]; then python3 - $W/AndroidManifest.xml <<'P'
 import sys; f=sys.argv[1]; s=open(f).read()
-s=s.replace('<!--LINKS-->','<activity android:name=".Deep" android:exported="true"><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https"/><data android:host="sarrthiias.com" android:pathPrefix="/study-v2"/></intent-filter></activity>')
+s=s.replace('<!--LINKS-->','<activity android:name=".Deep" android:exported="true"><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https"/><data android:host="study.example" android:pathPrefix="/study-v2"/></intent-filter></activity>')
 open(f,'w').write(s)
 P
 fi

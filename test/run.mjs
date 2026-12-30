@@ -44,21 +44,21 @@ const edge = await js('(()=>{const n=document.querySelector("nav").getBoundingCl
 const mark = await js('marker');
 
 // the other app, which takes no links
-ok('takes no links: known', await js("App.takes('https://sarrthiias.com/watch/?a=1')") === false);
-ok('opens the app itself', await js("App.openOther('https://sarrthiias.com/watch/?a=1','Look for: GS 1, Society, lecture 2',false)") === 'app');
+ok('takes no links: known', await js("App.takes('https://study.example/watch/?a=1')") === false);
+ok('opens the app itself', await js("App.openOther('https://study.example/watch/?a=1','Look for: Part 1, lecture 2',false)") === 'app');
 await sleep(1.5); shot('other'); await sleep(1); ok('the other app is in front', top().startsWith(OTHER), top());
 ok('its description is read', JSON.parse(await js('App.otherLinks()')).links?.length === 0, await js('App.otherLinks()'));
 adb('shell input keyevent 4'); await sleep(1.5); ok('back leads to our page, as it was', top().startsWith(PKG) && await js('marker') === mark, top());
 // the other app, which takes some links
 console.log(adb('install -r out/other-links-signed.apk').trim()); await sleep(1);
-ok('takes some links', await js("[App.takes('https://sarrthiias.com/watch/?a=1'),App.takes('https://sarrthiias.com/study-v2/batches/1/x?y=2&z=a%26b')].join()") === 'false,true');
-ok('opens at the link', await js("App.openOther('https://sarrthiias.com/study-v2/batches/1/x?y=2&z=a%26b','',false)") === 'link'); await sleep(2.5); shot('link');
-const seen = ui().map(n => n.text).find(t => /PRETEND/.test(t)) || ''; ok('with the whole address', /Deep https:\/\/sarrthiias\.com\/study-v2\/batches\/1\/x\?y=2&amp;z=a%26b/.test(seen) || /Deep https:\/\/sarrthiias\.com\/study-v2\/batches\/1\/x\?y=2&z=a%26b/.test(seen), seen);
+ok('takes some links', await js("[App.takes('https://study.example/watch/?a=1'),App.takes('https://study.example/study-v2/batches/1/x?y=2&z=a%26b')].join()") === 'false,true');
+ok('opens at the link', await js("App.openOther('https://study.example/study-v2/batches/1/x?y=2&z=a%26b','',false)") === 'link'); await sleep(2.5); shot('link');
+const seen = ui().map(n => n.text).find(t => /PRETEND/.test(t)) || ''; ok('with the whole address', /Deep https:\/\/study\.example\/study-v2\/batches\/1\/x\?y=2&amp;z=a%26b/.test(seen) || /Deep https:\/\/study\.example\/study-v2\/batches\/1\/x\?y=2&z=a%26b/.test(seen), seen);
 ok('its links are read', true, await js('App.otherLinks()'));
 start(); await sleep(1);
 ok('side by side', await js("App.openOther('','',true)") === 'app'); await sleep(4); shot('beside');
 adb(`shell am force-stop ${OTHER}`); adb(`uninstall ${OTHER}`); await sleep(1); start(); await sleep(1.5);
-ok('not installed: says so', await js("App.openOther('https://sarrthiias.com/','',false)") === 'none');
+ok('not installed: says so', await js("App.openOther('https://study.example/','',false)") === 'none');
 
 // a private link given to the app
 start('-a android.intent.action.VIEW -d "http://localhost:8080/my-path/#k.0123.c.45"'); await sleep(1.5); await connect().catch(() => {});
@@ -108,7 +108,7 @@ await js("App.lockAsk('usage')"); await sleep(3); console.log('usage screen:', t
 await js("App.lockAsk('top')"); await sleep(3); console.log('top screen:', top(), ui().map(n => n.text).filter(Boolean).slice(0, 12).join(' / ')); start(); await sleep(1);
 await js("App.lockAsk('power')"); await sleep(3); console.log('power screen:', top(), ui().map(n => n.text).filter(Boolean).slice(0, 12).join(' / ')); shot('ask-power'); adb('shell input keyevent 4'); await sleep(1); start(); await sleep(1);
 adb(`shell appops set ${PKG} GET_USAGE_STATS allow`); adb(`shell appops set ${PKG} SYSTEM_ALERT_WINDOW allow`); adb(`shell pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
-await js(`App.lockSet(JSON.stringify({ on: true, rate: 10, target: 0, rest: 0, left: 3, total: 4, ticked: 0, n: 1, next: 'Society L2' }))`); await sleep(3);
+await js(`App.lockSet(JSON.stringify({ on: true, rate: 10, target: 0, rest: 0, left: 3, total: 4, ticked: 0, n: 1, next: 'Lecture 2' }))`); await sleep(3);
 let L = await lock(); ok('lock is on', L.on && L.closed && L.usage && L.top, JSON.stringify(L));
 ok('its note is there', /Study lock is on/.test(adb('shell dumpsys notification --noredact'))); adb('shell cmd statusbar expand-notifications'); await sleep(2); shot('note'); adb('shell cmd statusbar collapse'); await sleep(1);
 await launch(app2); shot('stop'); ok('another app is stopped', top() === PKG + '/.Stop', top() + ' for ' + app2); { await sleep(1); L = JSON.parse(await js('App.lock()')); } console.log('stop screen:', ui().map(n => n.text).filter(Boolean).join(' / '));
