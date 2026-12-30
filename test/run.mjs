@@ -135,6 +135,8 @@ await press('#out'); await sleep(4); ok('other pages open in the browser', !top(
 const crash = adb('shell logcat -d -b crash'); ok('no crash', !crash.includes(PKG), crash.slice(0, 1500));
 
 // the real app
+// the page allows only its own scripts
+await js("location.href='rule.html'"); await sleep(5); { const v = await js("[window.up || 0, window.ver >= 1, window.hacked || 0].join()"); ok('with the rule: our script runs, the app answers it, hostile text does nothing', v === '1,true,0', v); }
 // a video of another site in a frame, as the page shows it
 await js("location.href='tube.html'"); await sleep(12); shot('tube'); { const get = async () => { const h = await js('JSON.stringify(window.heard||[])'); return typeof h === 'string' && h[0] === '[' ? JSON.parse(h) : []; }; let l = await get(); ok('a video in a frame is ready and gives no error', l.some(x => /^onReady/.test(x)) && !l.some(x => /^onError/.test(x)), l); const runs = () => l.filter(x => / \d+$/.test(x)).length > 2 || l.some(x => /^infoDelivery +1( |$)/.test(x)); if (!runs()) { adb('shell input tap 1440 700'); await sleep(8); l = await get(); } shot('tube2'); console.log('video in a frame', runs() ? 'plays' : 'does not play here', JSON.stringify(l), (ui().map(n => n.text || n.desc).filter(Boolean).slice(0, 12).join(' / ')).slice(0, 400)); }
 adb(`uninstall ${PKG}`); const real = fs.existsSync('signed/my-path.apk') ? 'signed/my-path.apk' : 'out/release-signed.apk'; console.log(real, adb(`install ${real}`).trim()); console.log(sh(`$ANDROID_HOME/build-tools/35.0.1/apksigner verify --verbose --print-certs ${real}`).split('\n').filter(l => /Verif|DN|SHA-256 digest/.test(l)).join('\n'));
