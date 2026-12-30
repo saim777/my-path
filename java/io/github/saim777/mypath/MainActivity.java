@@ -228,6 +228,14 @@ public class MainActivity extends Activity {
         waiting = null;
     }
 
+    /** From Android 13 the play buttons and the note of the study lock show only if he allows it. Asks once. */
+    private void notes() {
+        String what = "android.permission.POST_NOTIFICATIONS";
+        if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(what) == PackageManager.PERMISSION_GRANTED || Lock.p(this).getBoolean("asked", false)) return;
+        Lock.p(this).edit().putBoolean("asked", true).apply();
+        requestPermissions(new String[] { what }, 5);
+    }
+
     private void bars(boolean show) {
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController c = getWindow().getInsetsController();
@@ -288,9 +296,18 @@ public class MainActivity extends Activity {
             boolean was = Lock.p(MainActivity.this).getBoolean("on", false);
             try { Lock.set(MainActivity.this, json); } catch (JSONException e) { return false; }
             runOnUiThread(() -> {
-                if (!was && Lock.p(MainActivity.this).getBoolean("on", false) && Build.VERSION.SDK_INT >= 33) requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 5);
+                if (!was && Lock.p(MainActivity.this).getBoolean("on", false)) notes();
                 Guard.sync(MainActivity.this);
             });
+            return true;
+        }
+
+        /** A break that he has earned. */
+        @JavascriptInterface
+        public boolean lockBreak(int min) {
+            if (min < 1 || min > Lock.earned(MainActivity.this)) return false;
+            Lock.pause(MainActivity.this, min, true);
+            runOnUiThread(() -> Guard.sync(MainActivity.this));
             return true;
         }
 
@@ -303,7 +320,7 @@ public class MainActivity extends Activity {
 
         /** 1 = the page is playing sound, 2 = paused, 0 = stopped. */
         @JavascriptInterface
-        public void sound(int state, String title) { runOnUiThread(() -> Player.state(MainActivity.this, state, title)); }
+        public void sound(int state, String title) { runOnUiThread(() -> { if (state == 1) notes(); Player.state(MainActivity.this, state, title); }); }
 
         private Intent link(String url) { return new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(OTHER); }
     }

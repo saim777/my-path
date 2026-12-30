@@ -151,6 +151,7 @@ public class Guard extends Service {
         Notification.Builder n = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "lock") : new Notification.Builder(this);
         n.setSmallIcon(android.R.drawable.ic_lock_idle_lock).setContentTitle(t).setContentText("Tap to open your tasks").setOngoing(true).setShowWhen(false).setColor(getColor(R.color.deep))
             .setContentIntent(PendingIntent.getActivity(this, 1, new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE));
+        if (Build.VERSION.SDK_INT >= 31) n.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         if (Build.VERSION.SDK_INT >= 34) startForeground(ID, n.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(ID, n.build());
     }
 
