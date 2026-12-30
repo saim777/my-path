@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="My path">
 <meta name="theme-color" content="#075235">
+<link rel="manifest" href="/my-path/manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
 <style>
@@ -39,6 +40,8 @@ button{width:100%;min-height:54px;margin-top:12px;border:0;border-radius:12px;ba
 (function () {
   var ROOT = location.pathname.replace(/(read\/[^\/]*|index\.html|404\.html)$/, ''), KEEP = 'my-path-open';
   var read = (location.pathname.match(/read\/[a-z0-9]+\.html$/) || [''])[0];
+  /* Chrome on Android may offer to install the page before it is open. Keep that offer for the page inside. */
+  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.installer = e; });
   var $ = function (id) { return document.getElementById(id); };
   var keyIn = function (t) { var m = String(t).match(/(?:^|[#~]k\.)([0-9a-f]{64})(?![0-9a-f])/i); return m ? m[1].toLowerCase() : ''; };
   var saved = function () { try { return keyIn(localStorage.getItem(KEEP) || ''); } catch (e) { return ''; } };

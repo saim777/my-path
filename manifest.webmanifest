@@ -1,0 +1,15 @@
+{
+  "id": "/my-path/",
+  "name": "My path",
+  "short_name": "My path",
+  "start_url": "/my-path/",
+  "scope": "/my-path/",
+  "display": "standalone",
+  "background_color": "#075235",
+  "theme_color": "#075235",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
