@@ -131,6 +131,8 @@ await press('#out'); await sleep(4); ok('other pages open in the browser', !top(
 const crash = adb('shell logcat -d -b crash'); ok('no crash', !crash.includes(PKG), crash.slice(0, 1500));
 
 // the real app
+// a video of another site in a frame, as the page shows it
+await js("location.href='tube.html'"); await sleep(18); { const h = await js('JSON.stringify(window.heard||[])'), l = JSON.parse(typeof h === 'string' && h[0] === '[' ? h : '[]'); shot('tube'); ok('a video in a frame is ready and gives no error', l.some(x => /^onReady/.test(x)) && !l.some(x => /^onError/.test(x)), h); ok('and it plays', l.some(x => /^(infoDelivery|onStateChange) ?1\b| 1 1\.25/.test(x)) || l.filter(x => /\d+$/.test(x)).length > 3, await js('location.pathname')); }
 adb(`uninstall ${PKG}`); const real = fs.existsSync('signed/my-path.apk') ? 'signed/my-path.apk' : 'out/release-signed.apk'; console.log(real, adb(`install ${real}`).trim()); console.log(sh(`$ANDROID_HOME/build-tools/35.0.1/apksigner verify --verbose --print-certs ${real}`).split('\n').filter(l => /Verif|DN|SHA-256 digest/.test(l)).join('\n'));
 adb('shell logcat -b all -c'); adb(`shell monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(12); shot('real'); ok('the real app opens', top().startsWith(PKG), ui().map(n => n.text).filter(Boolean).slice(0, 6).join(' / ')); ok('and does not crash', !adb('shell logcat -d -b crash').includes(PKG));
 adb('shell input keyevent 3'); await sleep(1.5); adb('shell input swipe 1440 1500 1440 300 200'); await sleep(2.5); shot('apps');

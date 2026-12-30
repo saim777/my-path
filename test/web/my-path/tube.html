@@ -1,0 +1,8 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="referrer" content="no-referrer"><title>Video</title></head>
+<body style="margin:0;background:#111;color:#fff"><iframe id="tube" style="display:block;width:100%;aspect-ratio:16/9;max-height:80vh;border:0" src="https://www.youtube-nocookie.com/embed/jNQXAC9IVRw?enablejsapi=1&playsinline=1&rel=0&autoplay=1&origin=http%3A%2F%2Flocalhost%3A8080" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+<script>
+window.heard = [];
+const f = document.getElementById('tube'), T = 'https://www.youtube-nocookie.com', say = m => f.contentWindow.postMessage(JSON.stringify(Object.assign({ id: 'tube', channel: 'widget' }, m)), T);
+let set = false; const hello = setInterval(() => { if (!set) say({ event: 'listening' }); }, 500);
+addEventListener('message', e => { if (e.origin !== T) return; let d; try { d = JSON.parse(e.data); } catch (x) { return; } const i = d.info && typeof d.info === 'object' ? d.info : {}; if (/onReady|initialDelivery|infoDelivery/.test(d.event) && !set) { set = true; say({ event: 'command', func: 'setPlaybackRate', args: [1.25] }); } const t = [d.event, typeof d.info === 'number' ? d.info : '', i.playerState ?? '', i.playbackRate ?? '', i.currentTime ? Math.round(i.currentTime) : ''].join(' ').trim(); if (heard[heard.length - 1] !== t && heard.length < 60) heard.push(t); });
+</script></body></html>
