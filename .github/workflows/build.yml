@@ -1,0 +1,29 @@
+name: build
+on:
+  push:
+    branches: [android]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          ./build.sh release; ./build.sh test; test/other/build.sh plain; test/other/build.sh links
+          keytool -genkeypair -keystore out/k.jks -storepass android -keypass android -alias k -keyalg RSA -keysize 2048 -validity 30 -dname CN=test 2>/dev/null
+          for a in release test other-plain other-links; do $ANDROID_HOME/build-tools/35.0.1/apksigner sign --ks out/k.jks --ks-pass pass:android --out out/$a-signed.apk out/$a.apk; done
+          unzip -v out/release.apk; $ANDROID_HOME/build-tools/35.0.1/aapt2 dump badging out/release.apk | head -30
+          echo "@@APK@@$(base64 -w0 out/release.apk)@@"
+      - name: Try it on a virtual tablet
+        run: |
+          sudo chmod 666 /dev/kvm; which convert || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick >/dev/null)
+          SM=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin | head -1); yes | $SM/sdkmanager "emulator" "system-images;android-35;google_apis;x86_64" >/dev/null 2>&1
+          echo no | $SM/avdmanager create avd -n tab -k "system-images;android-35;google_apis;x86_64" >/dev/null
+          C=$(find ~/.android ~/.config/.android $ANDROID_USER_HOME -name config.ini -path '*tab.avd*' 2>/dev/null | head -1); sed -i '/hw.lcd\|hw.ramSize\|hw.keyboard\|hw.camera\|disk.dataPartition/d' $C; printf 'hw.lcd.width=2880\nhw.lcd.height=1800\nhw.lcd.density=320\nhw.ramSize=6144\nhw.keyboard=yes\nhw.camera.back=emulated\nhw.camera.front=none\ndisk.dataPartition.size=6G\n' >> $C
+          export PATH=$ANDROID_HOME/platform-tools:$PATH
+          nohup $ANDROID_HOME/emulator/emulator -avd tab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > out/emu.log 2>&1 &
+          timeout 400 adb wait-for-device; for i in $(seq 150); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done; sleep 12; adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell input keyevent 82
+          node --version; timeout 900 node test/run.mjs
