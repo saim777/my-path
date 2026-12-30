@@ -77,6 +77,8 @@ button{width:100%;min-height:54px;margin-top:12px;border:0;border-radius:12px;ba
     ask('Opening');
     go(k).catch(function (x) { ask(String(x)); });
   });
+  // The link pasted into the same tab changes only the part after #, so the browser does not load the page again. Try once more.
+  addEventListener('hashchange', start);
   start();
 })();
 </script>
