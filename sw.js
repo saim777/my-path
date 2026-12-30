@@ -1,5 +1,5 @@
 /* Keeps the locked page on this device, so it opens without internet. */
-const V = 'mp-1277079a396c', FILES = ['./', 'index.html', 'data.bin', 'icon-180.png'], STAY = ['mp-fonts', 'mp-read', V];
+const V = 'mp-84b6718f2d31', FILES = ['./', 'index.html', 'data.bin', 'icon-180.png'], STAY = ['mp-fonts', 'mp-read', V];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('mp-') && !STAY.includes(x)).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
