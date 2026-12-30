@@ -3,11 +3,9 @@ package io.github.saim777.mypath;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
-import android.content.res.XmlResourceParser;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -16,6 +14,8 @@ import android.provider.MediaStore;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
@@ -27,16 +27,13 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.LinearLayout;
 import android.widget.Toast;
-import org.json.JSONArray;
 import org.json.JSONException;
-import org.json.JSONObject;
-import org.xmlpull.v1.XmlPullParser;
 
-/** Shows one web page in full screen, and gives it four things that a browser cannot do:
-    open another app, take photos, keep sound playing with the screen off, and say which links that other app takes. */
+/** Shows one web page in full screen, and gives it what a browser cannot do: open another app, take photos, show question papers,
+    keep sound playing with the screen off, and the study lock. */
 public class MainActivity extends Activity {
     static final String ORIGIN = "https://saim777.github.io", PATH = "/my-path/", HOME = ORIGIN + PATH;
-    static final String OTHER = "co.lazarus.nplal";
+    static final String OTHER = "co.lazarus.nplal", CLAUDE = "com.anthropic.claude";
     static final boolean TEST = false;
     static final int PICK = 1;
     static MainActivity here;
@@ -45,6 +42,8 @@ public class MainActivity extends Activity {
     private View above, below;
     private ValueCallback<Uri[]> waiting;
     private Uri shot;
+    private View video;
+    private WebChromeClient.CustomViewCallback videoEnd;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -83,6 +82,7 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new Files());
         web.addJavascriptInterface(new Bridge(), "MyPathApp");
         if (saved == null || web.restoreState(saved) == null) open(getIntent());
+        Guard.sync(this);
     }
 
     private static void tall(View v, int px) {
@@ -119,7 +119,8 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
+        if (video != null) videoEnd.onCustomViewHidden();
+        else if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
     }
 
     @Override
@@ -149,8 +150,9 @@ public class MainActivity extends Activity {
             Uri u = r.getUrl();
             if (mine(u) && !u.getPath().endsWith(".apk")) return false;
             if (!r.isForMainFrame()) return false;
-            String way = u.getScheme();
-            if ("https".equals(way) || "http".equals(way) || "mailto".equals(way) || "tel".equals(way)) go(new Intent(Intent.ACTION_VIEW, u));
+            String way = u.getScheme(), path = String.valueOf(u.getPath()).toLowerCase();
+            if ("https".equals(way) && path.endsWith(".pdf")) Paper.open(MainActivity.this, u);
+            else if ("https".equals(way) || "http".equals(way) || "mailto".equals(way) || "tel".equals(way)) go(new Intent(Intent.ACTION_VIEW, u));
             return true;
         }
 
@@ -166,8 +168,27 @@ public class MainActivity extends Activity {
         public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; }
     }
 
-    /* ---------- Photos ---------- */
+    /* ---------- Photos, and videos in full screen ---------- */
     class Files extends WebChromeClient {
+        @Override
+        public void onShowCustomView(View v, CustomViewCallback end) {
+            if (video != null) { end.onCustomViewHidden(); return; }
+            video = v;
+            videoEnd = end;
+            v.setBackgroundColor(0xff000000);
+            ((ViewGroup) getWindow().getDecorView()).addView(v, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            bars(false);
+        }
+
+        @Override
+        public void onHideCustomView() {
+            if (video == null) return;
+            ((ViewGroup) getWindow().getDecorView()).removeView(video);
+            video = null;
+            videoEnd = null;
+            bars(true);
+        }
+
         @Override
         public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> answer, FileChooserParams p) {
             if (waiting != null) waiting.onReceiveValue(null);
@@ -207,6 +228,16 @@ public class MainActivity extends Activity {
         waiting = null;
     }
 
+    private void bars(boolean show) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c == null) return;
+            c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            if (show) c.show(WindowInsets.Type.systemBars()); else c.hide(WindowInsets.Type.systemBars());
+        } else getWindow().getDecorView().setSystemUiVisibility(show ? 0 : View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        if (show) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
     /* ---------- What the page can ask for ---------- */
     class Bridge {
         @JavascriptInterface
@@ -239,6 +270,36 @@ public class MainActivity extends Activity {
         /** The links that the other app says it takes, read from its own description on this tablet. */
         @JavascriptInterface
         public String otherLinks() { return Links.read(MainActivity.this, OTHER); }
+
+        /** Opens the Claude app. False means that it is not installed. */
+        @JavascriptInterface
+        public boolean openClaude() {
+            Intent i = getPackageManager().getLaunchIntentForPackage(CLAUDE);
+            if (i != null) runOnUiThread(() -> go(i));
+            return i != null;
+        }
+
+        /* The study lock. Lock.java has the rules. */
+        @JavascriptInterface
+        public String lock() { return Lock.get(MainActivity.this); }
+
+        @JavascriptInterface
+        public boolean lockSet(String json) {
+            boolean was = Lock.p(MainActivity.this).getBoolean("on", false);
+            try { Lock.set(MainActivity.this, json); } catch (JSONException e) { return false; }
+            runOnUiThread(() -> {
+                if (!was && Lock.p(MainActivity.this).getBoolean("on", false) && Build.VERSION.SDK_INT >= 33) requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 5);
+                Guard.sync(MainActivity.this);
+            });
+            return true;
+        }
+
+        /** Opens the Android screen where he can allow something: "usage", "top", "power" or "info". */
+        @JavascriptInterface
+        public void lockAsk(String what) { runOnUiThread(() -> { if (!go(Lock.ask(MainActivity.this, what)) && "usage".equals(what)) go(Lock.ask(MainActivity.this, "usageAll")); }); }
+
+        @JavascriptInterface
+        public String apps() { return Lock.apps(MainActivity.this); }
 
         /** 1 = the page is playing sound, 2 = paused, 0 = stopped. */
         @JavascriptInterface

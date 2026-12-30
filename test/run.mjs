@@ -91,6 +91,35 @@ const ms = adb('shell dumpsys media_session'); ok('buttons on the lock screen', 
 adb('shell cmd media_session dispatch pause'); await sleep(1.5); ok('pause from outside', (await js('pressed.join()')) === 'pause' && await js('sound.paused'), await js('pressed.join()')); adb('shell cmd media_session dispatch play'); await sleep(1.5); ok('play from outside', !(await js('sound.paused')));
 adb('shell input keyevent 224'); adb('shell wm dismiss-keyguard'); await sleep(2); adb('shell cmd statusbar expand-notifications'); await sleep(2); shot('player'); adb('shell cmd statusbar collapse'); await js("sound.pause();MyPathApp.sound(0,'')"); await sleep(1); ok('stops cleanly', !/isForeground=true/.test(adb(`shell dumpsys activity services ${PKG}`)));
 
+// question papers
+adb(`shell am start -n ${PKG}/.Paper --es url https://example.com/none.pdf`); await sleep(3); ok('a paper that fails says so', /did not open/.test(ui().map(n => n.text).join(' ')), top());
+start(); await sleep(1);
+
+// the study lock
+const other = () => adb('shell pm list packages').includes('com.android.chrome') ? 'com.android.chrome' : 'com.google.android.youtube', app2 = other();
+const lock = async () => JSON.parse(await js('MyPathApp.lock()')), launch = async p => { adb(`shell monkey -p ${p} -c android.intent.category.LAUNCHER 1`); await sleep(4); };
+ok('lock is off at first', (await lock()).on === false && (await lock()).usage === false, await js('MyPathApp.lock()'));
+console.log('apps on this tablet:', JSON.parse(await js('MyPathApp.apps()')).map(a => a.name + (a.on ? '*' : '')).join(', '));
+await js("MyPathApp.lockAsk('usage')"); await sleep(3); console.log('usage screen:', top(), ui().map(n => n.text).filter(Boolean).slice(0, 12).join(' / ')); shot('ask-usage'); adb('shell input keyevent 4'); await sleep(1);
+await js("MyPathApp.lockAsk('top')"); await sleep(3); console.log('top screen:', top(), ui().map(n => n.text).filter(Boolean).slice(0, 12).join(' / ')); start(); await sleep(1);
+await js("MyPathApp.lockAsk('power')"); await sleep(3); console.log('power screen:', top(), ui().map(n => n.text).filter(Boolean).slice(0, 12).join(' / ')); shot('ask-power'); adb('shell input keyevent 4'); await sleep(1); start(); await sleep(1);
+adb(`shell appops set ${PKG} GET_USAGE_STATS allow`); adb(`shell appops set ${PKG} SYSTEM_ALERT_WINDOW allow`); adb(`shell pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
+await js(`MyPathApp.lockSet(JSON.stringify({ on: true, rate: 10, target: 0, rest: 0, left: 3, total: 4, ticked: 0, n: 1, next: 'Society L2' }))`); await sleep(3);
+let L = await lock(); ok('lock is on', L.on && L.closed && L.usage && L.top, JSON.stringify(L));
+ok('its note is there', /Study lock is on/.test(adb('shell dumpsys notification --noredact')));
+await launch(app2); shot('stop'); ok('another app is stopped', top() === PKG + '/.Stop', top() + ' for ' + app2); console.log('stop screen:', ui().map(n => n.text).filter(Boolean).join(' / '));
+adb('shell input keyevent 4'); await sleep(2.5); ok('back goes to the Home screen', !top().startsWith(PKG) && !top().startsWith(app2), top());
+await launch('com.android.settings'); ok('settings always open', top().startsWith('com.android.settings'), top());
+adb('install -r out/other-plain-signed.apk'); await launch(OTHER); ok('the study app opens', top().startsWith(OTHER), top()); await sleep(65); start(); await sleep(2); L = await lock(); ok('study time counts', L.study >= 1, JSON.stringify(L));
+await launch(app2); await sleep(1); { const b = ui().find(n => /I need this app now/.test(n.text)); tap(b); await sleep(4); shot('stop-wait'); ok('it counts down', /Opens in/.test(ui().map(n => n.text).join(' ')), ui().map(n => n.text).filter(Boolean).join(' / ')); await sleep(16); ok('then the app opens for 5 minutes', top().startsWith(app2), top()); }
+start(); await sleep(1); L = await lock(); ok('and the next wait is longer', L.wait === 30 && L.until > 0, JSON.stringify(L));
+await js("MyPathApp.lockSet(JSON.stringify({ ticked: 180, left: 2 }))"); L = await lock(); ok('finished tasks earn a break', L.earned === 30, JSON.stringify(L));
+adb(`shell am force-stop ${PKG}`); await sleep(2); start(); await sleep(3); await connect(); ok('the lock comes back after a stop', /Study lock is on|Break until/.test(adb('shell dumpsys notification --noredact')));
+await js("MyPathApp.lockSet(JSON.stringify({ on: true, allow: ['" + app2 + "'] }))"); await launch(app2); ok('an app that he allows opens', top().startsWith(app2), top()); start(); await sleep(1);
+await js("MyPathApp.lockSet(JSON.stringify({ allow: [], done: true, left: 0 }))"); await launch(app2); await sleep(2); ok('all is open when the day is done', top().startsWith(app2), top()); start(); await sleep(1);
+await js("MyPathApp.lockSet(JSON.stringify({ on: false }))"); await sleep(1.5); ok('off means off', !/Study lock/.test(adb(`shell dumpsys activity services ${PKG}/.Guard`)) && !(await lock()).on);
+adb(`uninstall ${OTHER}`);
+
 // night, turning, closing
 start(); adb('shell cmd uimode night yes'); await sleep(3); ok('night colours follow the tablet', await js("matchMedia('(prefers-color-scheme: dark)').matches"), await js('marker') === mark ? 'page was kept' : 'page was loaded again'); shot('night');
 adb('shell cmd uimode night no'); adb('shell settings put system accelerometer_rotation 0'); adb('shell settings put system user_rotation 1'); await sleep(3); ok('turned: page is kept', await js('innerWidth<innerHeight') === true, await js('[innerWidth,innerHeight].join("x")')); shot('turned', 560); adb('shell settings put system user_rotation 0'); await sleep(2);
@@ -102,5 +131,5 @@ adb(`uninstall ${PKG}`); const real = fs.existsSync('signed/my-path.apk') ? 'sig
 adb('shell logcat -b all -c'); adb(`shell monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`); await sleep(12); shot('real'); ok('the real app opens', top().startsWith(PKG), ui().map(n => n.text).filter(Boolean).slice(0, 6).join(' / ')); ok('and does not crash', !adb('shell logcat -d -b crash').includes(PKG));
 adb('shell input keyevent 3'); await sleep(1.5); adb('shell input swipe 1440 1500 1440 300 200'); await sleep(2.5); shot('apps');
 console.log(good + ' of ' + all);
-for (const n of ['home', 'other', 'beside', 'pick', 'picked', 'camera2', 'player', 'night', 'turned', 'real', 'apps']) if (fs.existsSync(`out/${n}.jpg`)) console.log(`@@${n}@@` + fs.readFileSync(`out/${n}.jpg`).toString('base64') + '@@');
+for (const n of ['home', 'other', 'beside', 'pick', 'picked', 'camera2', 'player', 'stop', 'stop-wait', 'ask-usage', 'ask-power', 'night', 'turned', 'real', 'apps']) if (fs.existsSync(`out/${n}.jpg`)) console.log(`@@${n}@@` + fs.readFileSync(`out/${n}.jpg`).toString('base64') + '@@');
 process.exit(0);

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <color name="deep">#075235</color>
+  <string name="need">I need this app now</string>
   <color name="paper">#ffffff</color>
   <style name="App" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
     <item name="android:windowBackground">@color/deep</item>
