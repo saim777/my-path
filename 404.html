@@ -65,12 +65,20 @@ button{width:100%;min-height:54px;margin-top:12px;border:0;border-radius:12px;ba
       if (v !== files.v) { for (var f in files.read) await c.put(ROOT + f, new Response(files.read[f], { headers: { 'Content-Type': 'text/html; charset=utf-8' } })); await c.put(ROOT + 'read/version', new Response(files.v)); }
     } catch (e) { /* no storage */ }
     try { if ('serviceWorker' in navigator) navigator.serviceWorker.register(ROOT + 'sw.js').catch(function () {}); } catch (e) { /* not here */ }
-    document.open(); document.write(read && files.read[read] ? files.read[read] : files.app); document.close();
+    var app = files.app, plain = false;
+    try { plain = sessionStorage.getItem('mp-plain') === '1'; } catch (e) { /* no storage */ }
+    if (plain) app = app.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
+    document.open(); document.write(read && files.read[read] ? files.read[read] : app); document.close();
+    // The page allows only its own scripts. If a browser does not understand that rule, the page stays empty: then load it once more without the rule.
+    if (!read && !plain) setTimeout(function () { if (window.mpUp) return; try { sessionStorage.setItem('mp-plain', '1'); } catch (e) { return; } location.reload(); }, 10000);
   }
   async function start() {
     var a = keyIn(location.hash), b = saved(), why = '';
     if (a) { try { await go(a); return; } catch (e) { why = String(e); } }
-    if (b && b !== a) { try { await go(b); return; } catch (e) { why = why || String(e); } }
+    if (b && b !== a) {
+      if (/does not fit/.test(why)) try { history.replaceState(null, '', location.pathname); } catch (e) { /* the page checks the link again */ } // a stranger's link: forget all of it
+      try { await go(b); return; } catch (e) { why = why || String(e); }
+    }
     ask(why);
   }
   $('f').addEventListener('submit', function (e) {
