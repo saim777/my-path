@@ -6,6 +6,7 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -174,6 +175,10 @@ public class MainActivity extends Activity {
 
     /* ---------- Photos, and videos in full screen ---------- */
     class Files extends WebChromeClient {
+        /** Without this, Android shows a grey picture before a video begins. */
+        @Override
+        public Bitmap getDefaultVideoPoster() { return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888); }
+
         /** The page asks for the word with prompt("my-path"). Here the address of the asking page is known. */
         @Override
         public boolean onJsPrompt(WebView v, String url, String text, String old, JsPromptResult r) {
