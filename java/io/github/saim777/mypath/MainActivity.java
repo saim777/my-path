@@ -17,6 +17,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.JsPromptResult;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -27,6 +28,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.LinearLayout;
 import android.widget.Toast;
+import java.util.UUID;
 import org.json.JSONException;
 
 /** Shows one web page in full screen, and gives it what a browser cannot do: open another app, take photos, show question papers,
@@ -40,6 +42,8 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private View above, below;
+    /** Only our own page gets this word. A page inside it, such as a video player, cannot use the app without it. */
+    private final String word = UUID.randomUUID().toString();
     private ValueCallback<Uri[]> waiting;
     private Uri shot;
     private View video;
@@ -170,6 +174,14 @@ public class MainActivity extends Activity {
 
     /* ---------- Photos, and videos in full screen ---------- */
     class Files extends WebChromeClient {
+        /** The page asks for the word with prompt("my-path"). Here the address of the asking page is known. */
+        @Override
+        public boolean onJsPrompt(WebView v, String url, String text, String old, JsPromptResult r) {
+            if (!"my-path".equals(text)) return false;
+            if (mine(Uri.parse(url))) r.confirm(word); else r.cancel();
+            return true;
+        }
+
         @Override
         public void onShowCustomView(View v, CustomViewCallback end) {
             if (video != null) { end.onCustomViewHidden(); return; }
@@ -249,15 +261,15 @@ public class MainActivity extends Activity {
     /* ---------- What the page can ask for ---------- */
     class Bridge {
         @JavascriptInterface
-        public int version() { return BuildInfo.CODE; }
+        public int version(String k) { if (!word.equals(k)) return 0; return BuildInfo.CODE; }
 
         /** Does the other app take this link? */
         @JavascriptInterface
-        public boolean takes(String url) { return link(url).resolveActivity(getPackageManager()) != null; }
+        public boolean takes(String k, String url) { if (!word.equals(k)) return false; return link(url).resolveActivity(getPackageManager()) != null; }
 
         /** Opens the other app: at the link if it takes it ("link"), else on its first screen ("app"). "none" means that it is not installed. */
         @JavascriptInterface
-        public String openOther(String url, String hint, boolean beside) {
+        public String openOther(String k, String url, String hint, boolean beside) { if (!word.equals(k)) return "";
             PackageManager pm = getPackageManager();
             Intent i = url == null || url.isEmpty() ? null : link(url);
             String how = "link";
@@ -277,11 +289,11 @@ public class MainActivity extends Activity {
 
         /** The links that the other app says it takes, read from its own description on this tablet. */
         @JavascriptInterface
-        public String otherLinks() { return Links.read(MainActivity.this, OTHER); }
+        public String otherLinks(String k) { if (!word.equals(k)) return ""; return Links.read(MainActivity.this, OTHER); }
 
         /** Opens the Claude app. False means that it is not installed. */
         @JavascriptInterface
-        public boolean openClaude() {
+        public boolean openClaude(String k) { if (!word.equals(k)) return false;
             Intent i = getPackageManager().getLaunchIntentForPackage(CLAUDE);
             if (i != null) runOnUiThread(() -> go(i));
             return i != null;
@@ -289,10 +301,10 @@ public class MainActivity extends Activity {
 
         /* The study lock. Lock.java has the rules. */
         @JavascriptInterface
-        public String lock() { return Lock.get(MainActivity.this); }
+        public String lock(String k) { if (!word.equals(k)) return ""; return Lock.get(MainActivity.this); }
 
         @JavascriptInterface
-        public boolean lockSet(String json) {
+        public boolean lockSet(String k, String json) { if (!word.equals(k)) return false;
             boolean was = Lock.p(MainActivity.this).getBoolean("on", false);
             try { Lock.set(MainActivity.this, json); } catch (JSONException e) { return false; }
             runOnUiThread(() -> {
@@ -304,7 +316,7 @@ public class MainActivity extends Activity {
 
         /** A break that he has earned. */
         @JavascriptInterface
-        public boolean lockBreak(int min) {
+        public boolean lockBreak(String k, int min) { if (!word.equals(k)) return false;
             if (min < 1 || min > Lock.earned(MainActivity.this)) return false;
             Lock.pause(MainActivity.this, min, true);
             runOnUiThread(() -> Guard.sync(MainActivity.this));
@@ -313,14 +325,14 @@ public class MainActivity extends Activity {
 
         /** Opens the Android screen where he can allow something: "usage", "top", "power" or "info". */
         @JavascriptInterface
-        public void lockAsk(String what) { runOnUiThread(() -> { if (!go(Lock.ask(MainActivity.this, what)) && "usage".equals(what)) go(Lock.ask(MainActivity.this, "usageAll")); }); }
+        public void lockAsk(String k, String what) { if (!word.equals(k)) return; runOnUiThread(() -> { if (!go(Lock.ask(MainActivity.this, what)) && "usage".equals(what)) go(Lock.ask(MainActivity.this, "usageAll")); }); }
 
         @JavascriptInterface
-        public String apps() { return Lock.apps(MainActivity.this); }
+        public String apps(String k) { if (!word.equals(k)) return ""; return Lock.apps(MainActivity.this); }
 
         /** 1 = the page is playing sound, 2 = paused, 0 = stopped. */
         @JavascriptInterface
-        public void sound(int state, String title) { runOnUiThread(() -> { if (state == 1) notes(); Player.state(MainActivity.this, state, title); }); }
+        public void sound(String k, int state, String title) { if (!word.equals(k)) return; runOnUiThread(() -> { if (state == 1) notes(); Player.state(MainActivity.this, state, title); }); }
 
         private Intent link(String url) { return new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(OTHER); }
     }

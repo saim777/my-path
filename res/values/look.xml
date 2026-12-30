@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <color name="deep">#075235</color>
+  <color name="green">#0b6b45</color>
+  <color name="sky">#d5eee0</color>
+  <color name="far">#9fd0b4</color>
+  <color name="mid">#4f9f79</color>
+  <color name="sun">#ffcf33</color>
   <string name="need">I need this app now</string>
   <color name="paper">#ffffff</color>
   <style name="App" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">

@@ -57,6 +57,9 @@ final class Lock {
     static boolean duty(Context c) { return p(c).getBoolean("on", false) && !rest(c) && !done(c) && !off(c) && usage(c); }
     static boolean closed(Context c) { return duty(c) && !free(c); }
 
+    /** Has the page said today how much is left? */
+    static boolean known(Context c) { return p(c).getInt("ruleDay", 0) == today(); }
+
     /** Minutes of tasks that were ticked today. */
     private static int ticked(SharedPreferences p) { return Math.max(0, p.getInt("ticked", 0) - (p.getInt("n", 0) == p.getInt("baseN", -1) ? p.getInt("base", 0) : 0)); }
     /** Minutes studied today: measured in the study apps, or the minutes of the finished tasks if that is more. */
@@ -84,7 +87,7 @@ final class Lock {
     static void set(Context c, String json) throws JSONException {
         JSONObject j = new JSONObject(json);
         turn(c);
-        SharedPreferences.Editor e = p(c).edit();
+        SharedPreferences.Editor e = p(c).edit().putInt("ruleDay", today());
         for (String k : new String[] { "left", "total", "ticked", "n", "rate", "target", "rest" }) if (j.has(k)) e.putInt(k, j.getInt(k));
         if (j.has("next")) e.putString("next", j.getString("next"));
         if (j.has("on")) { e.putBoolean("on", j.getBoolean("on")); e.putInt("offDay", 0); }

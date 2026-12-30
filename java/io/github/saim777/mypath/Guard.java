@@ -91,7 +91,9 @@ public class Guard extends Service {
             if (open == null || now - listed > 60000) { open = Lock.open(this); icons = Lock.withIcon(this); listed = now; }
             String bad = null;
             boolean studying = false;
-            for (String app : front.values()) {
+            for (Map.Entry<String, String> e : front.entrySet()) {
+                String app = e.getValue();
+                if (e.getKey().endsWith("/" + Stop.class.getName())) continue;
                 if (Lock.STUDY.contains(app) || app.equals(getPackageName())) studying = true;
                 else if (icons.contains(app) && !open.contains(app)) bad = app;
             }
@@ -145,7 +147,7 @@ public class Guard extends Service {
     private void tell() {
         int left = Lock.p(this).getInt("left", 0);
         String t = !Lock.usage(this) ? "Study lock needs your permission again" : Lock.off(this) ? "Study lock is off for today" : Lock.done(this) ? "Today is done. All apps are open" : Lock.rest(this) ? "Free day. All apps are open"
-            : Lock.free(this) ? "Break until " + DateFormat.getTimeFormat(this).format(new Date(Lock.p(this).getLong("until", 0))) : "Study lock is on. " + (left == 1 ? "1 task left" : left + " tasks left");
+            : Lock.free(this) ? "Break until " + DateFormat.getTimeFormat(this).format(new Date(Lock.p(this).getLong("until", 0))) : "Study lock is on" + (!Lock.known(this) ? "" : left == 1 ? ". 1 task left" : ". " + left + " tasks left");
         if (t.equals(shown)) return;
         shown = t;
         Notification.Builder n = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "lock") : new Notification.Builder(this);

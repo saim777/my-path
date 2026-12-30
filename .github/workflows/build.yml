@@ -17,6 +17,16 @@ jobs:
           for a in release test other-plain other-links; do $ANDROID_HOME/build-tools/35.0.1/apksigner sign --ks out/k.jks --ks-pass pass:android --out out/$a-signed.apk out/$a.apk; done
           unzip -v out/release.apk; $ANDROID_HOME/build-tools/35.0.1/aapt2 dump badging out/release.apk | head -30
           echo "@@APK@@$(base64 -w0 out/release.apk)@@"
+      - uses: actions/upload-artifact@v4
+        with: { name: apks, path: out/*.apk }
+  try:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apks, path: out }
       - name: Try it on a virtual tablet
         run: |
           sudo chmod 666 /dev/kvm; export ANDROID_USER_HOME=$HOME/.android ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME

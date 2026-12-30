@@ -1,13 +1,14 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><title>Test page</title><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">
 <style>body{font:20px sans-serif;margin:0;padding:24px}input,a,button{display:block;font-size:22px;margin:18px 0;min-height:60px}nav{position:fixed;left:0;right:0;bottom:0;background:#ffcf33;color:#000;padding:16px}</style></head>
-<body><h1>Test page</h1><p id="at"></p><input id="many" type="file" accept="image/*" multiple><input id="cam" type="file" accept="image/*" capture="environment"><a id="out" href="https://example.com/">Outside</a><a id="pdf" href="https://example.com/none.pdf">Paper</a><a id="pdf2" href="https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf">Paper 2</a><nav>Bottom edge</nav>
+<body><h1>Test page</h1><p id="at"></p><input id="many" type="file" accept="image/*" multiple><input id="cam" type="file" accept="image/*" capture="environment"><video id="film" style="width:200px;height:120px;background:#246"></video><iframe id="inner" srcdoc="<script>parent.innerSaw=[typeof MyPathApp, typeof MyPathApp==='object'?MyPathApp.version(''):'-']</script>" style="width:60px;height:30px"></iframe><a id="out" href="https://example.com/">Outside</a><a id="pdf" href="https://example.com/none.pdf">Paper</a><a id="pdf2" href="https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf">Paper 2</a><nav>Bottom edge</nav>
 <script>
+const raw = window.MyPathApp, key = prompt('my-path'); window.App = new Proxy({}, { get: (_, n) => (...x) => raw[n](key, ...x) }); window.keyWas = key;
 window.marker = Math.random(); window.got = []; window.pressed = []; document.getElementById('at').textContent = location.href;
 addEventListener('hashchange', () => { document.getElementById('at').textContent = location.href; });
 for (const id of ['many', 'cam']) document.getElementById(id).addEventListener('change', async e => { const l = []; for (const f of e.target.files) { try { const b = await createImageBitmap(f); l.push([f.name, f.size, f.type, b.width, b.height]); } catch (x) { l.push([f.name, f.size, f.type, String(x)]); } } window.got.push([id, l]); });
 function wav(sec) { const n = sec * 8000, b = new DataView(new ArrayBuffer(44 + n)), w = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0))); w(0, 'RIFF'); b.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); w(36, 'data'); b.setUint32(40, n, true); for (let i = 0; i < n; i++) b.setUint8(44 + i, 128 + 40 * Math.sin(i / 6)); return URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' })); }
 window.sound = new Audio(); let part = 0;
-window.playAll = async () => { sound.src = wav(20); part++; await sound.play(); MyPathApp.sound(1, 'Part ' + part); };
+window.playAll = async () => { sound.src = wav(20); part++; await sound.play(); App.sound(1, 'Part ' + part); };
 sound.onended = () => playAll();
-window.appButton = w => { pressed.push(w); if (w === 'pause') { sound.pause(); MyPathApp.sound(2, 'Part ' + part); } if (w === 'play') { sound.play(); MyPathApp.sound(1, 'Part ' + part); } };
+window.appButton = w => { pressed.push(w); if (w === 'pause') { sound.pause(); App.sound(2, 'Part ' + part); } if (w === 'play') { sound.play(); App.sound(1, 'Part ' + part); } };
 </script></body></html>

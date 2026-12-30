@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+  <color name="deep">#093e29</color>
+  <color name="green">#0d5237</color>
+  <color name="sky">#0a231a</color>
+  <color name="far">#12402d</color>
+  <color name="mid">#11492f</color>
   <color name="paper">#0f1713</color>
   <style name="App" parent="@android:style/Theme.DeviceDefault.NoActionBar">
     <item name="android:windowBackground">@color/deep</item>
