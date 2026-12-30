@@ -20,10 +20,14 @@ jobs:
       - name: Try it on a virtual tablet
         run: |
           sudo chmod 666 /dev/kvm; which convert || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick >/dev/null)
-          SM=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin | head -1); yes | $SM/sdkmanager "emulator" "system-images;android-35;google_apis;x86_64" >/dev/null 2>&1
+          SM=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin | head -1); (yes || true) | $SM/sdkmanager "emulator" "system-images;android-35;google_apis;x86_64" 2>&1 | grep -v '%' | tail -5
           echo no | $SM/avdmanager create avd -n tab -k "system-images;android-35;google_apis;x86_64" >/dev/null
           C=$(find ~/.android ~/.config/.android $ANDROID_USER_HOME -name config.ini -path '*tab.avd*' 2>/dev/null | head -1); sed -i '/hw.lcd\|hw.ramSize\|hw.keyboard\|hw.camera\|disk.dataPartition/d' $C; printf 'hw.lcd.width=2880\nhw.lcd.height=1800\nhw.lcd.density=320\nhw.ramSize=6144\nhw.keyboard=yes\nhw.camera.back=emulated\nhw.camera.front=none\ndisk.dataPartition.size=6G\n' >> $C
           export PATH=$ANDROID_HOME/platform-tools:$PATH
+          cat $C; $ANDROID_HOME/emulator/emulator -version | head -3; $ANDROID_HOME/emulator/emulator -accel-check || true; df -h . | tail -1
           nohup $ANDROID_HOME/emulator/emulator -avd tab -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > out/emu.log 2>&1 &
-          timeout 400 adb wait-for-device; for i in $(seq 150); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done; sleep 12; adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell input keyevent 82
-          node --version; timeout 900 node test/run.mjs
+          sleep 25; tail -40 out/emu.log; pgrep -fa qemu | cut -c1-120 || { echo "the virtual tablet did not start"; exit 1; }
+          timeout 300 adb wait-for-device || { tail -60 out/emu.log; exit 1; }
+          for i in $(seq 150); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done; sleep 12
+          adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell input keyevent 82
+          node --version; timeout 900 node test/run.mjs || { tail -30 out/emu.log; exit 1; }
